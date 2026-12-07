@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Κάπταιν Νίκος" />
+  <meta name="theme-color" content="#0d1033" />
+  <title>Σούπερ Κάπταιν Νίκος — Διαστημική Περιπέτεια</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <!-- Portrait orientation helper for tablets -->
+  <div id="rotate-overlay" class="rotate-overlay" aria-hidden="true">
+    <div class="rotate-card">
+      <div class="rotate-icon">📱↻</div>
+      <h2>Γύρισε το τάμπλετ οριζόντια!</h2>
+      <p>Έτσι φαίνεται τέλεια το διαστημόπλοιο του Κάπταιν Νίκου!</p>
+    </div>
+  </div>
+
+  <!-- Main Game Viewport -->
+  <div id="game-shell" class="game-shell">
+    <div id="stage-frame" class="stage-frame">
+      <!-- Scene Background Layer -->
+      <div id="scene-bg" class="scene-bg"></div>
+
+      <!-- Ambient Effects Canvas (stars, sparkles, fireworks, shooting stars) -->
+      <canvas id="fx-canvas" class="fx-canvas"></canvas>
+
+      <!-- Scene Dynamic Visual Overlays (e.g. open cage, bridge powered glow, pizza collected) -->
+      <div id="scene-overlays" class="scene-overlays"></div>
+
+      <!-- Interactive Hotspots Layer -->
+      <div id="hotspot-layer" class="hotspot-layer"></div>
+
+      <!-- Top Floating Bar (Scene Title + Quick Controls) -->
+      <header id="top-bar" class="top-bar hidden">
+        <div class="location-pill">
+          <span id="location-icon" class="location-icon">🚀</span>
+          <span id="location-title" class="location-title">Η Γέφυρα του Αστροπύραυλου</span>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-stickers" class="comic-icon-btn sticker-pill-btn" title="Άλμπουμ Αυτοκόλλητων" aria-label="Άλμπουμ Αυτοκόλλητων">
+            <span class="btn-emoji">⭐</span>
+            <span id="sticker-count" class="sticker-count">0/10</span>
+          </button>
+          <button id="btn-sparkle" class="comic-icon-btn" title="Δείξε μου πού να πατήσω!" aria-label="Υπόδειξη λάμψης">
+            <span class="btn-emoji">✨</span>
+          </button>
+          <button id="btn-map" class="comic-icon-btn" title="Χάρτης Γαλαξία" aria-label="Χάρτης Γαλαξία">
+            <span class="btn-emoji">🗺️</span>
+          </button>
+          <button id="btn-audio" class="comic-icon-btn" title="Ήχος & Φωνή" aria-label="Ήχος και φωνή">
+            <span class="btn-emoji">🔊</span>
+          </button>
+          <button id="btn-home" class="comic-icon-btn" title="Αρχική Οθόνη" aria-label="Αρχική Οθόνη">
+            <span class="btn-emoji">🏠</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Title Screen Overlay -->
+      <section id="title-overlay" class="title-overlay hidden">
+        <div class="title-banner">
+          <div class="title-kicker">ΔΙΑΣΤΗΜΙΚΗ ΠΕΡΙΠΕΤΕΙΑ</div>
+          <h1 class="game-title">ΣΟΥΠΕΡ ΚΑΠΤΑΙΝ<br /><span>ΝΙΚΟΣ</span></h1>
+          <p class="title-subtitle">Το Μυστικό του Χρυσού Αστεριού</p>
+        </div>
+        <div class="title-buttons">
+          <button id="btn-continue" class="comic-cta primary hidden">▶ ΣΥΝΕΧΙΣΕ!</button>
+          <button id="btn-play" class="comic-cta primary">🚀 ΠΑΙΞΕ!</button>
+          <button id="btn-new-game" class="comic-cta secondary hidden">🔄 ΝΕΟ ΠΑΙΧΝΙΔΙ</button>
+        </div>
+      </section>
+
+      <!-- Victory Screen Overlay -->
+      <section id="victory-overlay" class="victory-overlay hidden">
+        <div class="victory-banner">
+          <div class="victory-crown">⭐🏆⭐</div>
+          <h1 class="victory-title">ΜΠΡΑΒΟ ΣΟΥΠΕΡ ΚΑΠΤΑΙΝ ΝΙΚΟ!</h1>
+          <p class="victory-text">Έσωσες το Χρυσό Αστέρι και όλος ο γαλαξίας γιορτάζει!</p>
+          <div class="victory-actions">
+            <button id="btn-victory-stickers" class="comic-cta secondary">⭐ ΑΛΜΠΟΥΜ</button>
+            <button id="btn-victory-explore" class="comic-cta secondary">🗺️ ΕΞΕΡΕΥΝΗΣΗ</button>
+            <button id="btn-victory-replay" class="comic-cta primary">🚀 ΠΑΙΞΕ ΞΑΝΑ!</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dialogue Choice Buttons (Monkey Island Style!) -->
+      <div id="choice-tray" class="choice-tray hidden"></div>
+
+      <!-- Dialogue Comic Speech Box -->
+      <div id="dialogue-box" class="dialogue-box hidden" role="dialog" aria-live="polite">
+        <div class="dialogue-portrait-wrap">
+          <img id="dialogue-portrait" class="dialogue-portrait" src="" alt="" />
+        </div>
+        <div class="dialogue-content">
+          <div id="dialogue-speaker" class="dialogue-speaker">Κάπταιν Νίκος</div>
+          <div id="dialogue-text" class="dialogue-text"></div>
+        </div>
+        <button id="dialogue-next" class="dialogue-next" aria-label="Συνέχεια">▶</button>
+      </div>
+
+      <!-- Toast Banner for New Item / Badge / Powerup -->
+      <div id="reward-toast" class="reward-toast hidden">
+        <div id="reward-toast-icon" class="reward-toast-icon"></div>
+        <div class="reward-toast-body">
+          <div id="reward-toast-kicker" class="reward-toast-kicker">ΝΕΟ ΑΝΤΙΚΕΙΜΕΝΟ!</div>
+          <div id="reward-toast-title" class="reward-toast-title"></div>
+        </div>
+      </div>
+
+      <!-- Bottom HUD: Rexy Hint Buddy + Backpack Inventory + Superpower Badges -->
+      <footer id="bottom-hud" class="bottom-hud hidden">
+        <!-- Rexy Hint Button -->
+        <button id="btn-rexy" class="rexy-btn" title="Ρώτα τον Ρέξυ για βοήθεια!">
+          <img src="assets/char-rexy.jpg" alt="Ρέξυ" class="rexy-avatar" />
+          <span class="rexy-label">ΒΟΗΘΕΙΑ!</span>
+        </button>
+
+        <!-- Backpack Inventory -->
+        <div class="inventory-dock">
+          <div class="dock-label">🎒 ΣΑΚΙΔΙΟ</div>
+          <div id="inventory-slots" class="inventory-slots"></div>
+        </div>
+
+        <!-- Superpower Badges -->
+        <div class="powers-dock">
+          <div class="dock-label">⚡ ΔΥΝΑΜΕΙΣ</div>
+          <div id="power-slots" class="power-slots"></div>
+        </div>
+      </footer>
+
+      <!-- Selected Item Floating Pill (when player taps an item/power to use) -->
+      <div id="selected-pill" class="selected-pill hidden">
+        <span id="selected-pill-icon" class="selected-pill-icon"></span>
+        <span id="selected-pill-text" class="selected-pill-text"></span>
+        <button id="selected-pill-cancel" class="selected-pill-cancel" aria-label="Ακύρωση">✕</button>
+      </div>
+
+      <!-- Dedicated Fullscreen Suit Studio Screen -->
+      <section id="wardrobe-screen" class="wardrobe-screen hidden"></section>
+
+      <!-- Modal Backdrop for Mini-Puzzles & Galaxy Map -->
+      <div id="modal-backdrop" class="modal-backdrop hidden">
+        <div id="modal-card" class="modal-card">
+          <div class="modal-header">
+            <h2 id="modal-title" class="modal-title">Γρίφος</h2>
+            <button id="modal-close" class="modal-close" aria-label="Κλείσιμο">✕</button>
+          </div>
+          <div id="modal-body" class="modal-body"></div>
+        </div>
+      </div>
+
+      <!-- Scene Transition Curtain -->
+      <div id="scene-curtain" class="scene-curtain"></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

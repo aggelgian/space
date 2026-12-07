@@ -1,0 +1,18 @@
+{
+  "name": "Σούπερ Κάπταιν Νίκος — Διαστημική Περιπέτεια",
+  "short_name": "Κάπταιν Νίκος",
+  "description": "Μια διαδραστική διαστημική περιπέτεια με γρίφους, δεινόσαυρους και υπερήρωες για τον Νίκο!",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d1033",
+  "theme_color": "#0d1033",
+  "lang": "el",
+  "icons": [
+    {
+      "src": "assets/char-nikos.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
