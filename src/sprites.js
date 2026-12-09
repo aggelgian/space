@@ -131,3 +131,12 @@ export function renderFloatingPizzaSprite() {
     'filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.65)) drop-shadow(0 6px 8px rgba(10,6,30,0.6));'
   );
 }
+
+/** STUDIO FULL-BODY REXY CO-PILOT SPRITE */
+export function renderRexySprite() {
+  return spriteImg(
+    'assets/sprite-rexy.png',
+    'Ρέξυ ο Ρομπο-Τυραννόσαυρος',
+    'filter: drop-shadow(0 0 10px rgba(74, 222, 128, 0.45)) drop-shadow(0 6px 8px rgba(10,6,30,0.65));'
+  );
+}

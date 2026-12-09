@@ -182,20 +182,26 @@ html, body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: clamp(20px, 2.5vw, 34px);
-  filter: drop-shadow(0 0 8px #fde047) drop-shadow(0 2px 0 var(--ink));
+  font-size: clamp(22px, 2.5vw, 34px);
+  filter: drop-shadow(0 0 12px #fde047) drop-shadow(0 2px 0 var(--ink));
   animation: floatSparkle 1.8s ease-in-out infinite;
   pointer-events: none;
 }
 
+/* Diegetic glowing orbital beacon (no harsh wireframe boxes over the art!) */
 .hotspot.hint-sparkle::before {
   content: '';
   position: absolute;
-  inset: 4px;
-  border-radius: 20px;
-  border: 3px dashed rgba(254, 240, 138, 0.72);
-  box-shadow: inset 0 0 18px rgba(250, 204, 21, 0.25), 0 0 16px rgba(250, 204, 21, 0.35);
-  animation: pulseBorder 2s ease-in-out infinite;
+  top: 50%;
+  left: 50%;
+  width: clamp(46px, 5.2vw, 68px);
+  height: clamp(46px, 5.2vw, 68px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.36) 0%, rgba(56, 189, 248, 0.14) 55%, transparent 75%);
+  border: 2.5px solid rgba(254, 240, 138, 0.65);
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.55);
+  animation: beaconPulse 2s ease-in-out infinite;
   pointer-events: none;
 }
 
@@ -1849,4 +1855,98 @@ img.sprite-img {
 
 .rover-grid.rows-3 {
   grid-template-rows: repeat(3, 56px);
+}
+
+/* =====================================================================
+   Dynamic Living Game Engine Juice: Idle Breathing, Zero-G, Cheer, Shake & Fly
+   ===================================================================== */
+@keyframes beaconPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.65; }
+  50%      { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
+}
+
+.idle-breathe {
+  transform-origin: bottom center;
+  animation: idleBreathe 3.2s ease-in-out infinite;
+}
+
+@keyframes idleBreathe {
+  0%, 100% { transform: scaleY(1) translateY(0); }
+  50%      { transform: scaleY(1.035) translateY(-3px); }
+}
+
+.idle-bob {
+  transform-origin: bottom center;
+  animation: idleBob 2.6s ease-in-out infinite;
+}
+
+@keyframes idleBob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50%      { transform: translateY(-6px) rotate(2deg); }
+}
+
+.zero-g-tumble {
+  animation: zeroGTumble 5.5s ease-in-out infinite;
+}
+
+@keyframes zeroGTumble {
+  0%, 100% { transform: translateY(0) rotate(-8deg); }
+  50%      { transform: translateY(-12px) rotate(10deg); }
+}
+
+.cheer-jump {
+  animation: cheerJump 0.55s cubic-bezier(0.22, 1.35, 0.36, 1) !important;
+}
+
+@keyframes cheerJump {
+  0%   { transform: translateY(0) scale(1); }
+  45%  { transform: translateY(-28px) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.stage-shake {
+  animation: stageShake 0.42s ease;
+}
+
+.stage-shake-heavy {
+  animation: stageShakeHeavy 0.65s ease;
+}
+
+@keyframes stageShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  40% { transform: translate(4px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+
+@keyframes stageShakeHeavy {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-8px, 6px); }
+  30% { transform: translate(8px, -6px); }
+  45% { transform: translate(-7px, -5px); }
+  60% { transform: translate(7px, 5px); }
+  75% { transform: translate(-4px, 4px); }
+}
+
+.flying-pickup {
+  position: absolute;
+  z-index: 40;
+  width: 90px;
+  height: 90px;
+  transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  pointer-events: none;
+  transition: left 0.62s cubic-bezier(0.22, 0.85, 0.36, 1),
+              top 0.62s cubic-bezier(0.45, 0.05, 0.55, 0.95),
+              transform 0.62s ease,
+              opacity 0.62s ease;
+}
+
+.dock-bounce {
+  animation: dockBounce 0.38s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes dockBounce {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.06); }
 }

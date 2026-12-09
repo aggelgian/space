@@ -14,6 +14,7 @@ import {
   renderStarBatterySprite,
   renderNightlightMushroomSprite,
   renderFloatingPizzaSprite,
+  renderRexySprite,
 } from './sprites.js';
 
 export const PLANET_MAP = [
@@ -59,12 +60,16 @@ export const SCENES = {
     ],
     entities(store) {
       const f = store.state.flags;
-      const list = [];
-      // Removable Floating Pizza — literally disappears when collected!
+      const list = [
+        // Live Animated Crew right on the Bridge Deck!
+        { id: 'ent-bridge-nikos', x: 18, y: 55, w: 12, h: 30, cls: 'hero-actor idle-breathe', html: renderHeroNikosSprite(store.state.heroSuit) },
+        { id: 'ent-bridge-rexy',  x: 82, y: 54, w: 13, h: 30, cls: 'hero-actor idle-bob',     html: renderRexySprite() },
+      ];
+      // Removable Floating Pizza tumbling in zero-G!
       if (!f.pizzaTaken) {
-        list.push({ id: 'ent-pizza', x: 71, y: 23, w: 11, h: 17, cls: 'float-slow', html: renderFloatingPizzaSprite() });
+        list.push({ id: 'ent-pizza', x: 71, y: 23, w: 11, h: 17, cls: 'zero-g-tumble', html: renderFloatingPizzaSprite() });
       }
-      // Removable Star Battery gleaming on the shelf — disappears when picked up!
+      // Removable Star Battery gleaming on the shelf!
       if (!f.batteryFound) {
         list.push({ id: 'ent-shelf-batt', x: 84, y: 19, w: 6, h: 11, cls: 'pulse-soft', html: renderStarBatterySprite() });
       }
@@ -120,6 +125,8 @@ export const SCENES = {
           }
           ctx.openPuzzle('wires', 'Ένωσε τα Καλώδια του Αστροπύραυλου!', () => {
             ctx.store.setFlag('wiresSolved', true);
+            ctx.shakeStage(false);
+            ctx.cheerCharacters();
             ctx.fx.spawnConfetti(35);
             ctx.say([
               {
@@ -140,6 +147,8 @@ export const SCENES = {
         onTap(ctx) {
           if (ctx.store.hasFlag('pizzaTaken')) return;
           ctx.store.setFlag('pizzaTaken', true);
+          ctx.flyToBackpack(76, 30, renderFloatingPizzaSprite());
+          ctx.cheerCharacters();
           ctx.giveItem('pizza');
           ctx.say([{ speaker: 'nikos', text: 'Χαχα! Μια πίτσα που αιωρείται στο διάστημα! Τη βάζω στο σακίδιό μου!' }]);
         },
@@ -147,17 +156,30 @@ export const SCENES = {
       {
         id: 'bridge-shelf',
         label: 'Μπαταρία στο Ράφι',
-        x: 82, y: 18, w: 16, h: 42,
+        x: 82, y: 18, w: 16, h: 34,
         isPending: (s) => !s.hasFlag('batteryFound'),
         onTap(ctx) {
           if (!ctx.store.hasFlag('batteryFound')) {
             ctx.store.setFlag('batteryFound', true);
+            ctx.flyToBackpack(87, 24, renderStarBatterySprite());
+            ctx.cheerCharacters();
             ctx.giveItem('battery');
             ctx.say([{ speaker: 'nikos', text: 'Τη βρήκα! Τώρα θα βάλω τη Μπαταρία Αστεριών στη θήκη στο κέντρο!' }]);
           } else {
             ctx.sound.playBoing();
             ctx.say([{ speaker: 'rexy', text: 'Μόνο διαστημικά κλειδιά και το αγαπημένο μου βιβλίο για δεινόσαυρους!' }]);
           }
+        },
+      },
+      {
+        id: 'bridge-rexy',
+        label: 'Ρέξυ ο Συγκυβερνήτης',
+        x: 82, y: 54, w: 14, h: 28,
+        subtle: true,
+        onTap(ctx) {
+          ctx.sound.playBoing();
+          ctx.cheerCharacters();
+          ctx.say([{ speaker: 'rexy', text: SCENES.bridge.getHint(ctx.store) }]);
         },
       },
       {
@@ -177,6 +199,8 @@ export const SCENES = {
             ctx.store.removeItem('battery');
             ctx.store.setFlag('batteryInstalled', true);
             ctx.sound.playSuccess();
+            ctx.shakeStage(false);
+            ctx.cheerCharacters();
             ctx.fx.spawnConfetti(30);
             ctx.say([
               {
@@ -206,12 +230,15 @@ export const SCENES = {
           ctx.store.setFlag('shipLaunched', true);
           ctx.store.unlockScene('dinomoon');
           ctx.sound.playRocketLaunch();
+          ctx.cheerCharacters();
           ctx.fx.spawnConfetti(50);
           const nextScene = ctx.store.hasFlag('suitCustomized') ? 'dinomoon' : 'hangar';
-          ctx.say(
-            [{ speaker: 'nikos', text: nextScene === 'hangar' ? 'Ο Αστροπύραυλος είναι έτοιμος! Πάμε πρώτα στο Εργαστήριο να διαλέξω Σούπερ Στολή!' : 'ΤΡΙΑ... ΔΥΟ... ΕΝΑ... ΕΚΤΟΞΕΥΣΗ! Πάμε στο Δεινο-Φεγγάρι!' }],
-            () => ctx.goToScene(nextScene)
-          );
+          ctx.startLaunchWarp(() => {
+            ctx.say(
+              [{ speaker: 'nikos', text: nextScene === 'hangar' ? 'Ο Αστροπύραυλος είναι έτοιμος! Πάμε πρώτα στο Εργαστήριο να διαλέξω Σούπερ Στολή!' : 'ΤΡΙΑ... ΔΥΟ... ΕΝΑ... ΕΚΤΟΞΕΥΣΗ! Πάμε στο Δεινο-Φεγγάρι!' }],
+              () => ctx.goToScene(nextScene)
+            );
+          });
         },
       },
     ],
@@ -232,8 +259,9 @@ export const SCENES = {
     ],
     entities(store) {
       return [
-        // Live Hero Nikos wearing his chosen WoW-tier armor & chest emblem!
-        { id: 'ent-nikos', x: 24, y: 40, w: 14, h: 36, cls: 'float-slow', html: renderHeroNikosSprite(store.state.heroSuit) },
+        // Live Hero Nikos wearing his chosen WoW-tier armor + Rexy buddy!
+        { id: 'ent-nikos', x: 24, y: 40, w: 14, h: 36, cls: 'hero-actor idle-breathe', html: renderHeroNikosSprite(store.state.heroSuit) },
+        { id: 'ent-hrexy', x: 64, y: 56, w: 12, h: 28, cls: 'hero-actor idle-bob',     html: renderRexySprite() },
       ];
     },
     getHint(store) {
@@ -267,6 +295,8 @@ export const SCENES = {
             return;
           }
           ctx.store.setFlag('translatorBuilt', true);
+          ctx.flyToBackpack(52, 54, ITEMS.dinoTranslator.svg);
+          ctx.cheerCharacters();
           ctx.giveItem('dinoTranslator');
           ctx.fx.spawnConfetti(35);
           ctx.say([
@@ -333,6 +363,7 @@ export const SCENES = {
             return;
           }
           ctx.store.setFlag('bananaTaken', true);
+          ctx.flyToBackpack(22, 38, ITEMS.banana.svg);
           ctx.giveItem('banana');
           ctx.say([{ speaker: 'nikos', text: 'Τέλεια! Πήρα μια Διαστημική Μπανάνα!' }]);
         },
@@ -349,6 +380,7 @@ export const SCENES = {
             return;
           }
           ctx.store.setFlag('mushroomTaken', true);
+          ctx.flyToBackpack(12, 72, ITEMS.mushroom.svg);
           ctx.giveItem('mushroom');
           ctx.say([{ speaker: 'nikos', text: 'Μάζεψα ένα Λαμπερό Μανιτάρι! Μπορώ να το ενώσω με τη Μπανάνα στο σακίδιο!' }]);
         },
@@ -393,6 +425,7 @@ export const SCENES = {
           }
           ctx.openPuzzle('footprints', 'Ακολούθησε τα Πατήματα Δεινοσαύρου!', () => {
             ctx.store.setFlag('footprintsSolved', true);
+            ctx.flyToBackpack(30, 72, ITEMS.starCoin.svg);
             ctx.giveItem('starCoin');
             ctx.fx.spawnConfetti(35);
             ctx.say([{ speaker: 'nikos', text: 'ΟΥΑΟΥ! Βρήκα ένα χρυσό Αστρο-Κέρμα θαμμένο στον κρατήρα!' }]);
@@ -533,6 +566,8 @@ export const SCENES = {
           if (!ctx.store.hasFlag('strengthEarned')) {
             ctx.store.setFlag('strengthEarned', true);
             ctx.store.setFlag('nightlightTaken', true);
+            ctx.flyToBackpack(68, 62, renderNightlightMushroomSprite());
+            ctx.shakeStage(false);
             ctx.givePower('strength');
             ctx.giveItem('nightlightMushroom');
             ctx.store.unlockScene('station');
@@ -715,6 +750,8 @@ export const SCENES = {
             return;
           }
           ctx.store.setFlag('asteroidLifted', true);
+          ctx.shakeStage(true);
+          ctx.cheerCharacters();
           ctx.givePower('grapple');
           ctx.fx.spawnConfetti(45);
           ctx.say([{ speaker: 'nikos', text: 'ΧΟΥΠ! Σήκωσα τον αστεροειδή με τη Σούπερ Δύναμη και πήρα τον Σούπερ Γάντζο-Ιστό!' }]);
@@ -944,6 +981,7 @@ export const SCENES = {
           }
           ctx.openPuzzle('rover', 'Οδήγησε το Ρομποτάκι στη Γέφυρα!', () => {
             ctx.store.setFlag('roverSolved', true);
+            ctx.shakeStage(true);
             ctx.fx.spawnConfetti(40);
             ctx.say([{ speaker: 'rexy', text: 'ΜΠΡΑΒΟ! Η γέφυρα κατέβηκε! Τώρα ας γαργαλήσουμε τον Ρομπο-Κάβουρα!' }]);
           });
@@ -1126,8 +1164,9 @@ export const SCENES = {
     sticker: { id: 'star', x: 50, y: 58, emoji: '🌟', label: 'Χρυσό Αστέρι του Νίκου!' },
     entities(store) {
       return [
-        { id: 'ent-v-nikos', x: 14, y: 50, w: 14, h: 34, cls: 'float-slow', html: renderHeroNikosSprite(store.state.heroSuit) },
-        { id: 'ent-v-pirate', x: 74, y: 44, w: 16, h: 36, cls: 'float-slow', html: renderTentaculusSprite('nightlight_friend') },
+        { id: 'ent-v-nikos',  x: 12, y: 50, w: 14, h: 34, cls: 'hero-actor idle-breathe', html: renderHeroNikosSprite(store.state.heroSuit) },
+        { id: 'ent-v-rexy',   x: 26, y: 56, w: 12, h: 28, cls: 'hero-actor idle-bob',     html: renderRexySprite() },
+        { id: 'ent-v-pirate', x: 74, y: 44, w: 16, h: 36, cls: 'float-slow',              html: renderTentaculusSprite('nightlight_friend') },
       ];
     },
     hotspots: [],

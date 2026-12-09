@@ -4,6 +4,8 @@ import { sound } from './audio.js';
 import { CHARACTERS, ITEMS, POWERS, STICKERS } from './icons.js';
 import { SCENES, PLANET_MAP, findCombination } from './scenes.js';
 import { renderHeroNikosSprite } from './sprites.js';
+import { BridgeShaderLayer } from './bridgeFx.js';
+import { SceneShaderEngine } from './sceneFx.js';
 import {
   renderWirePuzzle,
   renderStarMapPuzzle,
@@ -21,18 +23,33 @@ import {
 } from './puzzles.js';
 
 class FxEngine {
-  constructor(canvas) {
+  constructor(canvas, getState) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.getState = getState;
+    this.bridgeFx = new BridgeShaderLayer();
+    this.sceneFx = new SceneShaderEngine();
     this.confetti = [];
     this.stars = [];
     this.shootingStars = [];
+    this.ripples = [];
     this.victoryMode = false;
     this._lastFirework = 0;
     this._resize();
     window.addEventListener('resize', () => this._resize());
     this._seedStars();
     this._loop(0);
+  }
+
+  spawnTapRipple(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    this.ripples.push({
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+      r: 8,
+      life: 1,
+    });
   }
 
   _resize() {
@@ -90,6 +107,14 @@ class FxEngine {
     const { ctx, canvas } = this;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    // Real-time Per-Scene 60fps Shaders, Volumetric Lighting & Particles!
+    const st = this.getState ? this.getState() : null;
+    if (st && st.currentScene === 'bridge') {
+      this.bridgeFx.render(ctx, canvas.width, canvas.height, ts, st.flags || {});
+    } else if (st && st.currentScene) {
+      this.sceneFx.render(st.currentScene, ctx, canvas.width, canvas.height, ts, st.flags || {});
+    }
+
     for (const s of this.stars) {
       s.phase += s.speed;
       const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(s.phase));
@@ -129,6 +154,21 @@ class FxEngine {
       ctx.restore();
     }
 
+    // Touch tap ripples
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const rp = this.ripples[i];
+      rp.r += 2.8;
+      rp.life -= 0.055;
+      if (rp.life <= 0) { this.ripples.splice(i, 1); continue; }
+      ctx.save();
+      ctx.strokeStyle = `rgba(254, 240, 138, ${rp.life * 0.85})`;
+      ctx.lineWidth = 3 * rp.life;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     requestAnimationFrame((t) => this._loop(t));
   }
 }
@@ -136,7 +176,12 @@ class FxEngine {
 class SpaceGameApp {
   constructor() {
     this.store = new GameStore();
-    this.fx = new FxEngine(document.getElementById('fx-canvas'));
+    this.fx = new FxEngine(document.getElementById('fx-canvas'), () => this.store.state);
+    this.stageFrame = document.getElementById('stage-frame');
+
+    this.stageFrame.addEventListener('pointerdown', (e) => {
+      this.fx.spawnTapRipple(e.clientX, e.clientY);
+    });
 
     this.selected = null;
     this.dialogueQueue = [];
@@ -332,6 +377,55 @@ class SpaceGameApp {
     this.el.dialogueBox.classList.add('hidden');
     this.el.choiceTray.classList.add('hidden');
     this.el.choiceTray.innerHTML = '';
+  }
+
+  // ---- Game Juice Helpers (Shake, Cheer, Fly-to-Backpack, Warp Launch) ----
+  shakeStage(heavy = false) {
+    this.stageFrame.classList.remove('stage-shake', 'stage-shake-heavy');
+    void this.stageFrame.offsetWidth;
+    this.stageFrame.classList.add(heavy ? 'stage-shake-heavy' : 'stage-shake');
+    setTimeout(() => this.stageFrame.classList.remove('stage-shake', 'stage-shake-heavy'), 700);
+  }
+
+  cheerCharacters() {
+    this.el.sceneOverlays.querySelectorAll('.hero-actor').forEach((el) => {
+      el.classList.remove('cheer-jump');
+      void el.offsetWidth;
+      el.classList.add('cheer-jump');
+    });
+  }
+
+  flyToBackpack(fromXPercent, fromYPercent, html) {
+    const flyer = document.createElement('div');
+    flyer.className = 'flying-pickup';
+    flyer.style.left = `${fromXPercent}%`;
+    flyer.style.top = `${fromYPercent}%`;
+    flyer.innerHTML = html;
+    this.stageFrame.appendChild(flyer);
+    requestAnimationFrame(() => {
+      flyer.style.left = '24%';
+      flyer.style.top = '91%';
+      flyer.style.transform = 'translate(-50%, -50%) scale(0.38) rotate(360deg)';
+      flyer.style.opacity = '0.2';
+    });
+    setTimeout(() => {
+      flyer.remove();
+      const dock = document.querySelector('.inventory-dock');
+      if (dock) {
+        dock.classList.remove('dock-bounce');
+        void dock.offsetWidth;
+        dock.classList.add('dock-bounce');
+      }
+    }, 640);
+  }
+
+  startLaunchWarp(onDone) {
+    this.fx.bridgeFx.startLaunchSequence();
+    this.shakeStage(true);
+    setTimeout(() => {
+      this.fx.bridgeFx.stopLaunchSequence();
+      if (onDone) onDone();
+    }, 1150);
   }
 
   // ---- Rewards, Stickers & Selection ----
@@ -708,6 +802,10 @@ class SpaceGameApp {
       openPuzzle: (type, title, cb) => this.openPuzzle(type, title, cb),
       openWardrobe: (cb) => this.openWardrobe(cb),
       goToScene: (id) => this.goToScene(id),
+      shakeStage: (heavy) => this.shakeStage(heavy),
+      cheerCharacters: () => this.cheerCharacters(),
+      flyToBackpack: (x, y, html) => this.flyToBackpack(x, y, html),
+      startLaunchWarp: (cb) => this.startLaunchWarp(cb),
     };
 
     for (const hs of scene.hotspots) {
