@@ -158,11 +158,63 @@ export class SceneShaderEngine {
     ctx.restore();
   }
 
-  // ---- SCENE 5: SUPERHERO STATION (Robot Hover Thruster + Constellation Glow + Open Vault) ----
+  // ---- SCENE 5: SUPERHERO STATION (Live Constellation + Keypad Glow + Robot Thruster + Open Vault) ----
   _station(ctx, w, h, ts, flags) {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     const pulse = 0.5 + 0.5 * Math.sin(ts * 0.006);
+
+    // LIVE Glowing Golden Lightning-Bolt Constellation in the circular window the INSTANT constellationSolved is true!
+    if (flags.constellationSolved) {
+      const pts = [
+        [w * 0.295, h * 0.27],
+        [w * 0.205, h * 0.49],
+        [w * 0.272, h * 0.50],
+        [w * 0.215, h * 0.72],
+        [w * 0.340, h * 0.46],
+      ];
+      // Soft golden nebula glow inside window
+      const wg = ctx.createRadialGradient(w * 0.27, h * 0.49, 10, w * 0.27, h * 0.49, w * 0.14);
+      wg.addColorStop(0, `rgba(254, 240, 138, ${0.26 + pulse * 0.14})`);
+      wg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(w * 0.27, h * 0.49, w * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing lightning-bolt constellation lines
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.82 + pulse * 0.18})`;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = '#FACC15';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.closePath();
+      ctx.stroke();
+
+      // Twinkling star nodes
+      pts.forEach(([x, y], i) => {
+        const r = 4.5 + 2.2 * Math.sin(ts * 0.008 + i);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+    }
+
+    // Bright green success glow over 4-color keypad once Music Lock is solved!
+    if (flags.musicLockSolved) {
+      const kg = ctx.createRadialGradient(w * 0.59, h * 0.56, 4, w * 0.59, h * 0.56, 56);
+      kg.addColorStop(0, `rgba(74, 222, 128, ${0.38 + pulse * 0.2})`);
+      kg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = kg;
+      ctx.beginPath();
+      ctx.arc(w * 0.59, h * 0.56, 56, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Cute cyan hover-thruster glow under Μπίπ-Μπόπ (x:90%, y:56%)
     const rg = ctx.createRadialGradient(w * 0.9, h * 0.56, 2, w * 0.9, h * 0.58, 36);
@@ -277,6 +329,35 @@ export class SceneShaderEngine {
     ctx.beginPath();
     ctx.arc(w * 0.63, h * 0.41, 32 + lp * 12, 0, Math.PI * 2);
     ctx.fill();
+
+    // Live glowing Grapple-Web rope when Nikos is swinging across the lava chasm!
+    if (window.__nikosSwinging) {
+      const nikosEl = document.querySelector('#scene-overlays .pirate-nikos');
+      const stageRect = ctx.canvas.getBoundingClientRect();
+      if (nikosEl && stageRect.width) {
+        const nr = nikosEl.getBoundingClientRect();
+        const nx = (nr.left + nr.width * 0.55) - stageRect.left;
+        const ny = (nr.top + nr.height * 0.35) - stageRect.top;
+        const hx = w * 0.39;
+        const hy = h * 0.31;
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#7DD3FC';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    }
 
     // Giggling stars above tickled crab!
     if (flags.laserPuzzleSolved) {

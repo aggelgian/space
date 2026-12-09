@@ -1950,3 +1950,14 @@ img.sprite-img {
   0%, 100% { transform: scale(1); }
   50%      { transform: scale(1.06); }
 }
+
+/* Heroic Grapple-Web Swing across the Pirate Lava Chasm! */
+.grapple-swing {
+  animation: grappleSwingArc 0.85s cubic-bezier(0.35, 0.05, 0.45, 1) forwards !important;
+}
+
+@keyframes grappleSwingArc {
+  0%   { left: 11%; top: 52%; transform: rotate(-12deg) scale(1); }
+  45%  { left: 32%; top: 28%; transform: rotate(18deg) scale(1.1); }
+  100% { left: 48%; top: 48%; transform: rotate(0deg) scale(1); }
+}

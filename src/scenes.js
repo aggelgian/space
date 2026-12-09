@@ -935,9 +935,23 @@ export const SCENES = {
     ],
     entities(store) {
       const f = store.state.flags;
-      return [
+      const list = [
+        // Live Captain Nikos: starts on left rocky ledge, swings heroically onto the wooden dock!
+        {
+          id: 'ent-pirate-nikos',
+          x: f.chasmCrossed ? 48 : 11,
+          y: f.chasmCrossed ? 48 : 52,
+          w: 13,
+          h: 32,
+          cls: 'hero-actor pirate-nikos idle-breathe',
+          html: renderHeroNikosSprite(store.state.heroSuit),
+        },
         { id: 'ent-crab', x: 64, y: 54, w: 15, h: 22, cls: f.laserPuzzleSolved ? 'wiggle-fast' : 'float-slow', html: renderRobotCrabSprite(f.laserPuzzleSolved) },
       ];
+      if (f.roverSolved) {
+        list.push({ id: 'ent-pirate-rexy', x: 37, y: 54, w: 11, h: 26, cls: 'hero-actor idle-bob', html: renderRexySprite() });
+      }
+      return list;
     },
     getHint(store) {
       if (!store.hasFlag('chasmCrossed')) return 'Πάτα τον γάντζο ψηλά πάνω από τη λάβα για να περάσεις με τον Σούπερ Γάντζο-Ιστό!';
@@ -954,13 +968,27 @@ export const SCENES = {
         onTap(ctx) {
           if (ctx.store.hasFlag('chasmCrossed')) {
             ctx.sound.playBoing();
+            ctx.cheerCharacters();
             ctx.say([{ speaker: 'nikos', text: 'Περάσαμε ήδη απέναντι με τέλειο άλμα υπερήρωα!' }]);
             return;
           }
-          ctx.store.setFlag('chasmCrossed', true);
-          ctx.sound.playSuccess();
-          ctx.fx.spawnConfetti(35);
-          ctx.say([{ speaker: 'nikos', text: 'ΓΙΟΥΠΙΙΙ! Σούπερ Γάντζος-Ιστός! Πέρασα πάνω από τη λάβα σαν πραγματικός υπερήρωας!' }]);
+          // Play live heroic Grapple-Web Swing animation across the lava chasm!
+          ctx.sound.playLaser();
+          window.__nikosSwinging = true;
+          const nikosEl = document.querySelector('#scene-overlays .pirate-nikos');
+          if (nikosEl) {
+            nikosEl.classList.remove('idle-breathe');
+            nikosEl.classList.add('grapple-swing');
+          }
+          setTimeout(() => {
+            window.__nikosSwinging = false;
+            ctx.store.setFlag('chasmCrossed', true);
+            ctx.sound.playSuccess();
+            ctx.shakeStage(false);
+            ctx.cheerCharacters();
+            ctx.fx.spawnConfetti(40);
+            ctx.say([{ speaker: 'nikos', text: 'ΓΙΟΥΠΙΙΙ! Σούπερ Γάντζος-Ιστός! Πέρασα πάνω από τη λάβα σαν πραγματικός υπερήρωας!' }]);
+          }, 820);
         },
       },
       {
