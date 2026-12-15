@@ -9,17 +9,26 @@ class SoundManager {
     this.ctx = null;
     this.soundEnabled = true;
     this.voiceEnabled = true;
+    this.volume = 0.85;
     this.manifest = {};
     this.manifestReady = this._loadManifest();
     this.bufferCache = new Map();
     this.activeVoiceSource = null;
     this.activeVoiceToken = 0;
 
+    // Master & sub-mix buses
+    this.masterGain = null;
+    this.limiter = null;
+    this.sfxBus = null;
+    this.voiceBus = null;
+
     // Background music state
     this.musicGain = null;
     this.musicTimer = null;
     this.musicStep = 0;
     this.musicStarted = false;
+    this.musicDucked = false;
+    this.activeVoiceGain = null;
   }
 
   async _loadManifest() {
@@ -53,9 +62,50 @@ class SoundManager {
 
   _initMusicBus() {
     if (!this.ctx) return;
+
+    // Clean final brickwall safety limiter (-0.5 dB) AFTER masterGain so volume slider
+    // actually scales loudness cleanly without pumping or breakup
+    this.limiter = this.ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = -0.5;
+    this.limiter.knee.value = 3;
+    this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.002;
+    this.limiter.release.value = 0.06;
+
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this._computeMasterGain();
+    this.masterGain.connect(this.limiter);
+    this.limiter.connect(this.ctx.destination);
+
+    // Balanced, clean sub-mix buses
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = 1.9;
+    this.sfxBus.connect(this.masterGain);
+
+    this.voiceBus = this.ctx.createGain();
+    this.voiceBus.gain.value = 1.5;
+    this.voiceBus.connect(this.masterGain);
+
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.085;
-    this.musicGain.connect(this.ctx.destination);
+    this.musicGain.gain.value = this.soundEnabled ? 0.85 : 0;
+    this.musicGain.connect(this.masterGain);
+  }
+
+  _computeMasterGain() {
+    if (!this.soundEnabled || this.volume <= 0) return 0;
+    // Full, clear loudness up to 1.6x at 100%
+    return this.volume * 1.6;
+  }
+
+  setVolume(volume) {
+    const clamped = Math.max(0, Math.min(1, Number(volume)));
+    if (Number.isNaN(clamped)) return;
+    this.volume = clamped;
+    if (this.ctx && this.masterGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(this._computeMasterGain(), now, 0.02);
+    }
   }
 
   startMusic() {
@@ -84,7 +134,7 @@ class SoundManager {
       osc.frequency.setValueAtTime(freq * (this.musicStep % 8 >= 4 ? 2 : 1), now);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.18, now + 0.025);
+      gain.gain.linearRampToValueAtTime(0.32, now + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
 
       osc.connect(gain).connect(this.musicGain);
@@ -98,7 +148,7 @@ class SoundManager {
         bass.type = 'triangle';
         bass.frequency.setValueAtTime(chord[0] / 2, now);
         bGain.gain.setValueAtTime(0.001, now);
-        bGain.gain.linearRampToValueAtTime(0.22, now + 0.25);
+        bGain.gain.linearRampToValueAtTime(0.35, now + 0.25);
         bGain.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
         bass.connect(bGain).connect(this.musicGain);
         bass.start(now);
@@ -112,18 +162,27 @@ class SoundManager {
   }
 
   _duckMusic(ducked) {
+    this.musicDucked = ducked;
     if (!this.ctx || !this.musicGain) return;
     const now = this.ctx.currentTime;
-    const target = !this.soundEnabled ? 0 : ducked ? 0.025 : 0.085;
+    const target = !this.soundEnabled ? 0 : ducked ? 0.22 : 0.85;
     this.musicGain.gain.cancelScheduledValues(now);
     this.musicGain.gain.setTargetAtTime(target, now, 0.12);
   }
 
-  setEnabled({ soundEnabled, voiceEnabled }) {
+  setEnabled({ soundEnabled, voiceEnabled, volume }) {
     this.soundEnabled = soundEnabled;
     this.voiceEnabled = voiceEnabled;
-    if (!voiceEnabled) this.stopSpeech();
-    this._duckMusic(false);
+    if (typeof volume === 'number') {
+      this.volume = Math.max(0, Math.min(1, volume));
+    }
+    if (!voiceEnabled || !soundEnabled) this.stopSpeech();
+    if (this.ctx && this.masterGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(this._computeMasterGain(), now, 0.02);
+    }
+    this._duckMusic(this.musicDucked && soundEnabled);
   }
 
   stopSpeech() {
@@ -136,6 +195,14 @@ class SoundManager {
         // already stopped
       }
       this.activeVoiceSource = null;
+    }
+    if (this.activeVoiceGain) {
+      try {
+        this.activeVoiceGain.disconnect();
+      } catch {
+        // already disconnected
+      }
+      this.activeVoiceGain = null;
     }
     this._duckMusic(false);
   }
@@ -244,7 +311,8 @@ class SoundManager {
       source.connect(bright).connect(master);
     }
 
-    master.connect(ctx.destination);
+    master.connect(this.voiceBus || ctx.destination);
+    return master;
   }
 
   async speak(text, speaker = 'nikos') {
@@ -267,16 +335,21 @@ class SoundManager {
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      this._connectCharacterChain(ctx, source, speaker);
+      const voiceGain = this._connectCharacterChain(ctx, source, speaker);
 
       this.activeVoiceSource = source;
+      this.activeVoiceGain = voiceGain;
       this._duckMusic(true);
 
       source.onended = () => {
         if (this.activeVoiceSource === source) {
           this.activeVoiceSource = null;
+          this.activeVoiceGain = null;
           this._duckMusic(false);
         }
+        setTimeout(() => {
+          try { voiceGain.disconnect(); } catch {}
+        }, 250);
       };
 
       source.start(0);
@@ -298,7 +371,7 @@ class SoundManager {
     osc.frequency.exponentialRampToValueAtTime(920, now + 0.07);
     gain.gain.setValueAtTime(0.14, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.09);
   }
@@ -315,7 +388,7 @@ class SoundManager {
     osc.frequency.exponentialRampToValueAtTime(270, now + 0.26);
     gain.gain.setValueAtTime(0.2, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.29);
   }
@@ -332,7 +405,7 @@ class SoundManager {
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.16, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this.sfxBus);
       osc.start(now);
       osc.stop(now + 0.22);
     });
@@ -355,7 +428,7 @@ class SoundManager {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
       osc.connect(gain);
       osc2.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.sfxBus);
       osc.start(now);
       osc2.start(now);
       osc.stop(now + 0.34);
@@ -374,7 +447,7 @@ class SoundManager {
     osc.frequency.exponentialRampToValueAtTime(145, now + 0.22);
     gain.gain.setValueAtTime(0.16, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.25);
   }
@@ -390,7 +463,7 @@ class SoundManager {
     osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
     gain.gain.setValueAtTime(0.22, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.14);
   }
@@ -406,7 +479,7 @@ class SoundManager {
     osc.frequency.exponentialRampToValueAtTime(180, now + 0.26);
     gain.gain.setValueAtTime(0.12, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.3);
   }
@@ -430,7 +503,7 @@ class SoundManager {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.22, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
-    noise.connect(filter).connect(gain).connect(ctx.destination);
+    noise.connect(filter).connect(gain).connect(this.sfxBus);
     noise.start(now);
   }
 
@@ -447,7 +520,7 @@ class SoundManager {
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.24, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(this.sfxBus);
     osc.start(now);
     osc.stop(now + 0.44);
   }
@@ -471,7 +544,7 @@ class SoundManager {
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.2, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this.sfxBus);
       osc.start(now);
       osc.stop(now + dur + 0.02);
     }

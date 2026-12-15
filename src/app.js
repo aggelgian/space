@@ -202,6 +202,9 @@ class SpaceGameApp {
       btnSparkle: document.getElementById('btn-sparkle'),
       btnMap: document.getElementById('btn-map'),
       btnAudio: document.getElementById('btn-audio'),
+      volumeSlider: document.getElementById('volume-slider'),
+      btnFullscreen: document.getElementById('btn-fullscreen'),
+      btnTitleFullscreen: document.getElementById('btn-title-fullscreen'),
       btnHome: document.getElementById('btn-home'),
       titleOverlay: document.getElementById('title-overlay'),
       btnContinue: document.getElementById('btn-continue'),
@@ -238,6 +241,7 @@ class SpaceGameApp {
 
     this._bindEvents();
     this._syncAudioSettings();
+    this._syncFullscreenButtons();
     this.store.subscribe(() => this.render());
     this.render();
   }
@@ -257,15 +261,60 @@ class SpaceGameApp {
     this.el.btnHome.addEventListener('click', () => { sound.playTap(); this.closeDialogue(); this.goToScene('title'); });
 
     this.el.btnAudio.addEventListener('click', () => {
-      const next = this.store.toggleSetting('soundEnabled');
+      const currentVol = typeof this.store.state.settings.volume === 'number'
+        ? this.store.state.settings.volume
+        : 0.85;
+      const isMuted = !this.store.state.settings.soundEnabled || currentVol <= 0;
+      const next = isMuted;
+      this.store.state.settings.soundEnabled = next;
       this.store.state.settings.voiceEnabled = next;
+      if (next && currentVol <= 0) {
+        this.store.state.settings.volume = 0.85;
+      }
       this.store.save();
       this._syncAudioSettings();
       if (next) sound.playTap();
     });
 
+    this.el.volumeSlider.addEventListener('input', (e) => {
+      const vol = Number(e.target.value) / 100;
+      const wasEnabled = this.store.state.settings.soundEnabled;
+      const enabled = vol > 0;
+      this.store.state.settings.volume = vol;
+      this.store.state.settings.soundEnabled = enabled;
+      this.store.state.settings.voiceEnabled = enabled;
+      this.store.save();
+      if (enabled !== wasEnabled) {
+        this._syncAudioSettings();
+      } else {
+        sound.setVolume(vol);
+        const pct = Math.round(vol * 100);
+        this.el.volumeSlider.style.setProperty('--vol-pct', `${pct}%`);
+        const emoji = vol <= 0 ? '🔇' : vol < 0.45 ? '🔉' : '🔊';
+        this.el.btnAudio.querySelector('.btn-emoji').textContent = emoji;
+      }
+    });
+
+    this.el.volumeSlider.addEventListener('change', () => {
+      if (this.store.state.settings.soundEnabled && this.store.state.settings.volume > 0) {
+        sound.playTap();
+      }
+    });
+
     this.el.btnSparkle.addEventListener('click', () => { sound.playTap(); this.store.toggleSetting('sparkleHints'); });
     this.el.btnMap.addEventListener('click', () => { sound.playTap(); this.openGalaxyMap(); });
+    this.el.btnFullscreen.addEventListener('click', () => { sound.playTap(); this.toggleFullscreen(); });
+    this.el.btnTitleFullscreen.addEventListener('click', () => { sound.playTap(); this.toggleFullscreen(); });
+
+    const onFsChange = () => this._syncFullscreenButtons();
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this._isFullscreen()) {
+        this._exitFullscreen();
+      }
+    });
     this.el.btnRexy.addEventListener('click', () => {
       sound.playBoing();
       const scene = SCENES[this.store.state.currentScene];
@@ -284,10 +333,63 @@ class SpaceGameApp {
     this.el.modalClose.addEventListener('click', () => { sound.playTap(); this.closeModal(); });
   }
 
+  _isFullscreen() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  _exitFullscreen() {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) {
+      Promise.resolve(exit.call(document)).catch(() => {});
+    }
+  }
+
+  toggleFullscreen() {
+    if (this._isFullscreen()) {
+      this._exitFullscreen();
+    } else {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(el)).catch(() => {});
+      }
+    }
+  }
+
+  _syncFullscreenButtons() {
+    const supported = Boolean(
+      document.fullscreenEnabled ||
+      document.webkitFullscreenEnabled ||
+      document.documentElement.requestFullscreen ||
+      document.documentElement.webkitRequestFullscreen
+    );
+    const active = this._isFullscreen();
+    const enterIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
+    const exitIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg>`;
+
+    for (const btn of [this.el.btnFullscreen, this.el.btnTitleFullscreen]) {
+      if (!btn) continue;
+      btn.classList.toggle('hidden', !supported);
+      btn.classList.toggle('active', active);
+      btn.style.color = active ? 'var(--ink)' : '#ffffff';
+      btn.title = active ? 'Έξοδος από Πλήρη Οθόνη (Esc)' : 'Πλήρης Οθόνη';
+      btn.setAttribute('aria-label', active ? 'Έξοδος από Πλήρη Οθόνη' : 'Πλήρης Οθόνη');
+      btn.innerHTML = active ? exitIcon : enterIcon;
+    }
+  }
+
   _syncAudioSettings() {
     const { soundEnabled, voiceEnabled } = this.store.state.settings;
-    sound.setEnabled({ soundEnabled, voiceEnabled });
-    this.el.btnAudio.querySelector('.btn-emoji').textContent = soundEnabled ? '🔊' : '🔇';
+    const volume = typeof this.store.state.settings.volume === 'number'
+      ? this.store.state.settings.volume
+      : 0.85;
+    sound.setEnabled({ soundEnabled, voiceEnabled, volume });
+    const effective = soundEnabled ? volume : 0;
+    const pct = Math.round(effective * 100);
+    this.el.volumeSlider.value = String(pct);
+    this.el.volumeSlider.style.setProperty('--vol-pct', `${pct}%`);
+    const emoji = effective <= 0 ? '🔇' : effective < 0.45 ? '🔉' : '🔊';
+    this.el.btnAudio.querySelector('.btn-emoji').textContent = emoji;
   }
 
   goToScene(sceneId) {

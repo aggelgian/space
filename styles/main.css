@@ -291,7 +291,82 @@ html, body {
   box-shadow: 0 2px 0 var(--ink);
 }
 
+/* Volume Pill + Touch-Friendly Slider */
+.volume-pill {
+  height: clamp(44px, 4.6vw, 56px);
+  border-radius: 16px;
+  border: 3.5px solid var(--ink);
+  background: linear-gradient(180deg, #3b2d7a 0%, #241956 100%);
+  box-shadow: 0 5px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 6px;
+}
+
+.volume-mute-btn {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: clamp(19px, 2.2vw, 26px);
+  width: clamp(32px, 3.4vw, 40px);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: clamp(72px, 8.5vw, 118px);
+  height: 12px;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(
+    90deg,
+    #facc15 0%,
+    #22d3ee var(--vol-pct, 85%),
+    rgba(11, 7, 36, 0.72) var(--vol-pct, 85%),
+    rgba(11, 7, 36, 0.72) 100%
+  );
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+  border: 3px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  cursor: pointer;
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+  border: 3px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  cursor: pointer;
+}
+
 /* Title & Victory Overlays */
+.title-fullscreen-btn {
+  position: absolute;
+  top: clamp(12px, 1.8vw, 22px);
+  right: clamp(14px, 2vw, 26px);
+  z-index: 20;
+}
+
 .title-overlay,
 .victory-overlay {
   position: absolute;

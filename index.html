@@ -57,8 +57,23 @@
           <button id="btn-map" class="comic-icon-btn" title="Χάρτης Γαλαξία" aria-label="Χάρτης Γαλαξία">
             <span class="btn-emoji">🗺️</span>
           </button>
-          <button id="btn-audio" class="comic-icon-btn" title="Ήχος & Φωνή" aria-label="Ήχος και φωνή">
-            <span class="btn-emoji">🔊</span>
+          <div class="volume-pill" title="Ένταση Ήχου">
+            <button id="btn-audio" class="volume-mute-btn" title="Ήχος & Φωνή" aria-label="Ήχος και φωνή">
+              <span class="btn-emoji">🔊</span>
+            </button>
+            <input
+              id="volume-slider"
+              class="volume-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="85"
+              aria-label="Ένταση ήχου"
+            />
+          </div>
+          <button id="btn-fullscreen" class="comic-icon-btn" title="Πλήρης Οθόνη" aria-label="Πλήρης Οθόνη">
+            <span class="btn-emoji">⛶</span>
           </button>
           <button id="btn-home" class="comic-icon-btn" title="Αρχική Οθόνη" aria-label="Αρχική Οθόνη">
             <span class="btn-emoji">🏠</span>
@@ -68,6 +83,9 @@
 
       <!-- Title Screen Overlay -->
       <section id="title-overlay" class="title-overlay hidden">
+        <button id="btn-title-fullscreen" class="comic-icon-btn title-fullscreen-btn" title="Πλήρης Οθόνη" aria-label="Πλήρης Οθόνη">
+          <span class="btn-emoji">⛶</span>
+        </button>
         <div class="title-banner">
           <div class="title-kicker">ΔΙΑΣΤΗΜΙΚΗ ΠΕΡΙΠΕΤΕΙΑ</div>
           <h1 class="game-title">ΣΟΥΠΕΡ ΚΑΠΤΑΙΝ<br /><span>ΝΙΚΟΣ</span></h1>

@@ -81,6 +81,7 @@ export function createInitialState() {
     settings: {
       soundEnabled: true,
       voiceEnabled: true,
+      volume: 0.85,
       sparkleHints: true,
     },
   };
@@ -225,5 +226,10 @@ export class GameStore {
     this.state.settings[key] = !this.state.settings[key];
     this.notify();
     return this.state.settings[key];
+  }
+
+  setSetting(key, value) {
+    this.state.settings[key] = value;
+    this.save();
   }
 }
