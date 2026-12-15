@@ -201,6 +201,7 @@ class SpaceGameApp {
       stickerCount: document.getElementById('sticker-count'),
       btnSparkle: document.getElementById('btn-sparkle'),
       btnMap: document.getElementById('btn-map'),
+      btnMusic: document.getElementById('btn-music'),
       btnAudio: document.getElementById('btn-audio'),
       volumeSlider: document.getElementById('volume-slider'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
@@ -259,6 +260,12 @@ class SpaceGameApp {
     this.el.btnVictoryStickers.addEventListener('click', () => { sound.playTap(); this.openStickerAlbum(); });
     this.el.btnStickers.addEventListener('click', () => { sound.playTap(); this.openStickerAlbum(); });
     this.el.btnHome.addEventListener('click', () => { sound.playTap(); this.closeDialogue(); this.goToScene('title'); });
+
+    this.el.btnMusic.addEventListener('click', () => {
+      const next = this.store.toggleSetting('musicEnabled');
+      this._syncAudioSettings();
+      if (this.store.state.settings.soundEnabled) sound.playTap();
+    });
 
     this.el.btnAudio.addEventListener('click', () => {
       const currentVol = typeof this.store.state.settings.volume === 'number'
@@ -380,16 +387,25 @@ class SpaceGameApp {
 
   _syncAudioSettings() {
     const { soundEnabled, voiceEnabled } = this.store.state.settings;
+    const musicEnabled = this.store.state.settings.musicEnabled !== false;
     const volume = typeof this.store.state.settings.volume === 'number'
       ? this.store.state.settings.volume
       : 0.85;
-    sound.setEnabled({ soundEnabled, voiceEnabled, volume });
+    sound.setEnabled({ soundEnabled, voiceEnabled, musicEnabled, volume });
     const effective = soundEnabled ? volume : 0;
     const pct = Math.round(effective * 100);
     this.el.volumeSlider.value = String(pct);
     this.el.volumeSlider.style.setProperty('--vol-pct', `${pct}%`);
     const emoji = effective <= 0 ? '🔇' : effective < 0.45 ? '🔉' : '🔊';
     this.el.btnAudio.querySelector('.btn-emoji').textContent = emoji;
+
+    if (this.el.btnMusic) {
+      this.el.btnMusic.classList.toggle('music-off', !musicEnabled);
+      this.el.btnMusic.title = musicEnabled
+        ? 'Μουσική: Ενεργή (πάτα για απενεργοποίηση)'
+        : 'Μουσική: Κλειστή (πάτα για ενεργοποίηση)';
+      this.el.btnMusic.setAttribute('aria-pressed', String(musicEnabled));
+    }
   }
 
   goToScene(sceneId) {

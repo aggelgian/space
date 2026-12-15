@@ -81,6 +81,7 @@ export function createInitialState() {
     settings: {
       soundEnabled: true,
       voiceEnabled: true,
+      musicEnabled: true,
       volume: 0.85,
       sparkleHints: true,
     },

@@ -9,6 +9,7 @@ class SoundManager {
     this.ctx = null;
     this.soundEnabled = true;
     this.voiceEnabled = true;
+    this.musicEnabled = true;
     this.volume = 0.85;
     this.manifest = {};
     this.manifestReady = this._loadManifest();
@@ -54,7 +55,7 @@ class SoundManager {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    if (this.ctx && !this.musicStarted) {
+    if (this.ctx && !this.musicStarted && this.musicEnabled) {
       this.startMusic();
     }
     return this.ctx;
@@ -87,7 +88,7 @@ class SoundManager {
     this.voiceBus.connect(this.masterGain);
 
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = this.soundEnabled ? 0.85 : 0;
+    this.musicGain.gain.value = (this.soundEnabled && this.musicEnabled) ? 0.72 : 0;
     this.musicGain.connect(this.masterGain);
   }
 
@@ -109,70 +110,137 @@ class SoundManager {
   }
 
   startMusic() {
-    if (this.musicStarted || !this.ctx || !this.soundEnabled) return;
+    if (this.musicStarted || !this.ctx || !this.soundEnabled || !this.musicEnabled) return;
     this.musicStarted = true;
 
-    // Whimsical Lydian space-adventure arpeggio (warm, playful, kid-friendly)
-    const chords = [
-      [261.63, 329.63, 392.0, 493.88], // Cmaj7
-      [293.66, 369.99, 440.0, 587.33], // D (Lydian lift!)
-      [246.94, 293.66, 392.0, 493.88], // G/B
-      [220.0,  261.63, 329.63, 392.0], // Am7
+    // 8-bar warm cosmic adventure soundtrack (gentle pads + spacious space-bell melody)
+    const progression = [
+      { bass: 87.31,  pad: [174.61, 220.0, 261.63, 329.63], melody: [523.25, 0, 659.25, 0, 587.33, 523.25, 0, 0] }, // Fmaj7
+      { bass: 98.0,   pad: [196.0, 246.94, 293.66, 329.63], melody: [587.33, 0, 659.25, 783.99, 0, 659.25, 0, 0] }, // G6
+      { bass: 82.41,  pad: [164.81, 196.0, 246.94, 293.66], melody: [493.88, 0, 587.33, 0, 659.25, 0, 587.33, 0] }, // Em7
+      { bass: 110.0,  pad: [220.0, 261.63, 329.63, 392.0],  melody: [523.25, 0, 0, 493.88, 440.0, 0, 0, 0] },       // Am7
+      { bass: 73.42,  pad: [146.83, 220.0, 261.63, 329.63], melody: [440.0, 0, 523.25, 587.33, 0, 659.25, 0, 0] },  // Dm9
+      { bass: 98.0,   pad: [196.0, 246.94, 329.63, 349.23], melody: [783.99, 0, 659.25, 0, 587.33, 493.88, 0, 0] }, // G13
+      { bass: 65.41,  pad: [130.81, 196.0, 246.94, 329.63], melody: [523.25, 0, 659.25, 783.99, 0, 1046.5, 0, 0] }, // Cmaj7
+      { bass: 65.41,  pad: [130.81, 196.0, 293.66, 329.63], melody: [783.99, 0, 659.25, 0, 523.25, 0, 0, 0] },      // Cmaj9
     ];
 
+    const playPadChord = (notes, now) => {
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(760, now);
+      filter.Q.value = 0.7;
+
+      const chordGain = this.ctx.createGain();
+      chordGain.gain.setValueAtTime(0.001, now);
+      chordGain.gain.linearRampToValueAtTime(0.11, now + 0.65);
+      chordGain.gain.exponentialRampToValueAtTime(0.001, now + 3.7);
+
+      filter.connect(chordGain).connect(this.musicGain);
+
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.detune.setValueAtTime(idx % 2 === 0 ? -4 : 4, now);
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + 3.8);
+      });
+    };
+
+    const playSpaceBell = (freq, now) => {
+      const osc = this.ctx.createOscillator();
+      const overtone = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const og = this.ctx.createGain();
+
+      osc.type = 'sine';
+      overtone.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      overtone.frequency.setValueAtTime(freq * 2, now);
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.16, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+
+      og.gain.setValueAtTime(0.001, now);
+      og.gain.linearRampToValueAtTime(0.045, now + 0.02);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+      osc.connect(g).connect(this.musicGain);
+      overtone.connect(og).connect(this.musicGain);
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + 1.2);
+      overtone.stop(now + 0.6);
+    };
+
     const tick = () => {
-      if (!this.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
-      const chord = chords[Math.floor(this.musicStep / 8) % chords.length];
-      const noteIdx = this.musicStep % 4;
-      const freq = chord[noteIdx];
+      if (!this.soundEnabled || !this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      const barIdx = Math.floor(this.musicStep / 8) % progression.length;
+      const beat = this.musicStep % 8;
+      const bar = progression[barIdx];
       const now = this.ctx.currentTime;
 
-      // Soft celesta/marimba pluck
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq * (this.musicStep % 8 >= 4 ? 2 : 1), now);
+      // Warm cosmic pad + deep sub-bass at the start of each bar
+      if (beat === 0) {
+        playPadChord(bar.pad, now);
 
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.32, now + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-
-      osc.connect(gain).connect(this.musicGain);
-      osc.start(now);
-      osc.stop(now + 0.68);
-
-      // Gentle warm bass pad on beat 0 of each bar
-      if (this.musicStep % 8 === 0) {
         const bass = this.ctx.createOscillator();
         const bGain = this.ctx.createGain();
-        bass.type = 'triangle';
-        bass.frequency.setValueAtTime(chord[0] / 2, now);
+        bass.type = 'sine';
+        bass.frequency.setValueAtTime(bar.bass, now);
         bGain.gain.setValueAtTime(0.001, now);
-        bGain.gain.linearRampToValueAtTime(0.35, now + 0.25);
-        bGain.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
+        bGain.gain.linearRampToValueAtTime(0.24, now + 0.35);
+        bGain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
         bass.connect(bGain).connect(this.musicGain);
         bass.start(now);
-        bass.stop(now + 2.7);
+        bass.stop(now + 3.6);
+      }
+
+      // Spacious, melodic space-bell phrase (with natural rests)
+      const melFreq = bar.melody[beat];
+      if (melFreq > 0) {
+        playSpaceBell(melFreq, now);
+      }
+
+      // Occasional gentle high star-twinkle on beat 6
+      if (beat === 6 && barIdx % 2 === 1) {
+        const star = this.ctx.createOscillator();
+        const sGain = this.ctx.createGain();
+        star.type = 'sine';
+        star.frequency.setValueAtTime(bar.pad[3] * 4, now);
+        sGain.gain.setValueAtTime(0.001, now);
+        sGain.gain.linearRampToValueAtTime(0.055, now + 0.02);
+        sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+        star.connect(sGain).connect(this.musicGain);
+        star.start(now);
+        star.stop(now + 0.8);
       }
 
       this.musicStep++;
     };
 
-    this.musicTimer = setInterval(tick, 380);
+    tick();
+    this.musicTimer = setInterval(tick, 460);
   }
 
   _duckMusic(ducked) {
     this.musicDucked = ducked;
     if (!this.ctx || !this.musicGain) return;
     const now = this.ctx.currentTime;
-    const target = !this.soundEnabled ? 0 : ducked ? 0.22 : 0.85;
+    const target = (!this.soundEnabled || !this.musicEnabled) ? 0 : ducked ? 0.16 : 0.72;
     this.musicGain.gain.cancelScheduledValues(now);
     this.musicGain.gain.setTargetAtTime(target, now, 0.12);
   }
 
-  setEnabled({ soundEnabled, voiceEnabled, volume }) {
+  setEnabled({ soundEnabled, voiceEnabled, musicEnabled, volume }) {
     this.soundEnabled = soundEnabled;
     this.voiceEnabled = voiceEnabled;
+    if (typeof musicEnabled === 'boolean') {
+      this.musicEnabled = musicEnabled;
+    }
     if (typeof volume === 'number') {
       this.volume = Math.max(0, Math.min(1, volume));
     }
@@ -182,7 +250,10 @@ class SoundManager {
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setTargetAtTime(this._computeMasterGain(), now, 0.02);
     }
-    this._duckMusic(this.musicDucked && soundEnabled);
+    if (this.soundEnabled && this.musicEnabled && this.ctx && !this.musicStarted) {
+      this.startMusic();
+    }
+    this._duckMusic(this.musicDucked && soundEnabled && this.musicEnabled);
   }
 
   stopSpeech() {

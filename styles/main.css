@@ -291,6 +291,24 @@ html, body {
   box-shadow: 0 2px 0 var(--ink);
 }
 
+.comic-icon-btn.music-off {
+  position: relative;
+  opacity: 0.62;
+  filter: grayscale(0.55);
+}
+
+.comic-icon-btn.music-off::after {
+  content: '';
+  position: absolute;
+  width: 68%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--coral);
+  border: 1.5px solid var(--ink);
+  transform: rotate(-40deg);
+  pointer-events: none;
+}
+
 /* Volume Pill + Touch-Friendly Slider */
 .volume-pill {
   height: clamp(44px, 4.6vw, 56px);
