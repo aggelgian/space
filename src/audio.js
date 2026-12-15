@@ -30,6 +30,77 @@ class SoundManager {
     this.musicStarted = false;
     this.musicDucked = false;
     this.activeVoiceGain = null;
+
+    // iOS Safari audio-session & gesture unlock state
+    this._iosUnlocked = false;
+    this._unlockAudioEl = null;
+    this._installGestureUnlock();
+  }
+
+  _configureAudioSession() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {
+      // Unsupported browser
+    }
+  }
+
+  _installGestureUnlock() {
+    if (typeof window === 'undefined') return;
+    const onGesture = () => this.unlock();
+    window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+    window.addEventListener('touchend', onGesture, { capture: true, passive: true });
+    window.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    window.addEventListener('click', onGesture, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.ctx && this.ctx.state !== 'running' && this.soundEnabled) {
+        this._configureAudioSession();
+        this.ctx.resume().catch(() => {});
+      }
+    });
+  }
+
+  unlock() {
+    if (!this.soundEnabled) return;
+    this._configureAudioSession();
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+
+    if (ctx.state !== 'running') {
+      ctx.resume().catch(() => {});
+    }
+
+    if (!this._iosUnlocked) {
+      this._iosUnlocked = true;
+      // 1) Play a 1-sample silent Web Audio buffer synchronously inside the user gesture
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore
+      }
+      // 2) Play a tiny silent HTML5 <audio> WAV to switch iOS out of muted Silent-Switch mode
+      try {
+        if (!this._unlockAudioEl) {
+          // 44-byte header + 2 silent PCM samples (valid minimal WAV)
+          const silentWav =
+            'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          const el = new Audio(silentWav);
+          el.setAttribute('playsinline', '');
+          el.preload = 'auto';
+          this._unlockAudioEl = el;
+        }
+        const p = this._unlockAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {
+        // Ignore
+      }
+    }
   }
 
   async _loadManifest() {
@@ -45,6 +116,7 @@ class SoundManager {
 
   _ensureCtx() {
     if (!this.soundEnabled) return null;
+    this._configureAudioSession();
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -52,7 +124,8 @@ class SoundManager {
         this._initMusicBus();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    // Note: iOS Safari uses 'interrupted' as well as 'suspended'
+    if (this.ctx && this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
     if (this.ctx && !this.musicStarted && this.musicEnabled) {
@@ -401,6 +474,9 @@ class SoundManager {
     try {
       const ctx = this._ensureCtx();
       if (!ctx) return;
+      if (ctx.state !== 'running') {
+        await ctx.resume().catch(() => {});
+      }
       const buffer = await this._getAudioBuffer(url);
       if (!buffer || token !== this.activeVoiceToken) return;
 
