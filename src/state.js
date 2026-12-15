@@ -84,6 +84,7 @@ export function createInitialState() {
       musicEnabled: true,
       volume: 0.85,
       sparkleHints: true,
+      compactHud: false,
     },
   };
 }

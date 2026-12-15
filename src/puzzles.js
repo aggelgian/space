@@ -171,7 +171,7 @@ export function renderFootprintsPuzzle(container, onSolved) {
         .map(
           (f, i) => `
         <button class="footprint-btn" data-order="${f.order}" data-idx="${i}">
-          <span class="fp-emoji" style="font-size:${f.size}px;line-height:1;">🐾</span>
+          <span class="fp-emoji" style="--fp-size:${f.size}px;">🐾</span>
         </button>`
         )
         .join('')}
@@ -288,14 +288,14 @@ export function renderXylophonePuzzle(container, onSolved) {
       ${visualOrder
         .map(
           (c) => `
-        <button class="xylo-bar" data-note="${c.noteIdx}" style="height:${c.h}px; --x-col:${c.color}">
+        <button class="xylo-bar" data-note="${c.noteIdx}" style="--x-h:${c.h}px; --x-col:${c.color}">
           <span>💎</span>
           <small>${c.label}</small>
         </button>`
         )
         .join('')}
     </div>
-    <div class="music-controls" style="margin-top:12px;">
+    <div class="music-controls xylo-controls">
       <button id="xylo-preview" class="comic-cta secondary small">🔊 Άκουσε τη Σκάλα</button>
     </div>
   `;

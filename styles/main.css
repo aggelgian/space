@@ -93,16 +93,20 @@ html, body {
 .game-shell {
   width: 100vw;
   height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
 .stage-frame {
   position: relative;
-  width: min(100vw, calc(100vh * 16 / 9));
-  height: min(100vh, calc(100vw * 9 / 16));
+  --safe-w: calc(100dvw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  --safe-h: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  width: min(var(--safe-w), calc(var(--safe-h) * 16 / 9));
+  height: min(var(--safe-h), calc(var(--safe-w) * 9 / 16));
   overflow: hidden;
   background: #0d0926;
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
@@ -2053,4 +2057,549 @@ img.sprite-img {
   0%   { left: 11%; top: 52%; transform: rotate(-12deg) scale(1); }
   45%  { left: 32%; top: 28%; transform: rotate(18deg) scale(1.1); }
   100% { left: 48%; top: 48%; transform: rotate(0deg) scale(1); }
+}
+
+/* Scalable puzzle variables */
+.fp-emoji {
+  font-size: calc(var(--fp-size, 36px) * var(--fp-scale, 1));
+  line-height: 1;
+}
+
+.xylo-bar {
+  height: calc(var(--x-h, 120px) * var(--xylo-scale, 1));
+}
+
+.xylo-controls {
+  margin-top: 12px;
+}
+
+/* iOS Fullscreen Guide Modal */
+.ios-fs-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  color: #f8fafc;
+}
+
+.ios-fs-guide p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.ios-fs-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(15, 10, 42, 0.72);
+  border: 2.5px solid var(--cyan);
+  border-radius: 16px;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.ios-fs-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* Compact HUD mode (optional extra play space on phones) */
+body.compact-hud .location-pill {
+  display: none;
+}
+
+body.compact-hud .bottom-hud {
+  transform: scale(0.86);
+  transform-origin: bottom center;
+}
+
+/* =====================================================================
+   Responsive Compact-Landscape Scaling (iPhone Pro / Mobile Landscape)
+   ===================================================================== */
+@media (max-height: 520px) and (orientation: landscape) {
+  /* Top bar: fit all 7 controls + single-line title inside ~580–650px stage */
+  .top-bar {
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .location-pill {
+    padding: 4px 10px;
+    gap: 5px;
+    font-size: 11px;
+    border-width: 2.5px;
+    outline-width: 2px;
+    box-shadow: 0 3px 0 var(--ink);
+    min-width: 0;
+    max-width: 31%;
+    flex-shrink: 1;
+  }
+
+  .location-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .top-actions {
+    gap: 5px;
+    flex-shrink: 0;
+    align-items: center;
+  }
+
+  .comic-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border-width: 2.5px;
+    font-size: 15px;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .comic-icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .sticker-pill-btn {
+    width: auto;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .sticker-count {
+    font-size: 11px;
+  }
+
+  .volume-pill {
+    height: 32px;
+    border-radius: 10px;
+    border-width: 2.5px;
+    box-shadow: 0 3px 0 var(--ink);
+    gap: 4px;
+    padding: 0 6px 0 3px;
+  }
+
+  .volume-mute-btn {
+    width: 24px;
+    font-size: 15px;
+  }
+
+  .volume-slider {
+    width: 44px;
+    height: 8px;
+    border-width: 2px;
+  }
+
+  .volume-slider::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
+
+  .volume-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
+
+  .title-fullscreen-btn {
+    top: 8px;
+    right: 10px;
+  }
+
+  /* Bottom HUD: ~58px total height so stage & dialogue never overlap */
+  .bottom-hud {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    gap: 6px;
+  }
+
+  .rexy-btn {
+    padding: 3px 6px;
+    border-radius: 13px;
+    border-width: 2.5px;
+    box-shadow: 0 3px 0 var(--ink);
+    gap: 2px;
+  }
+
+  .rexy-avatar {
+    width: 34px;
+    height: 34px;
+    border-width: 2px;
+  }
+
+  .rexy-label {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .inventory-dock,
+  .powers-dock {
+    padding: 3px 8px 5px;
+    border-radius: 13px;
+    border-width: 2.5px;
+    box-shadow: 0 3px 0 var(--ink);
+    min-width: 0;
+  }
+
+  .dock-label {
+    font-size: 9px;
+    margin-bottom: 2px;
+  }
+
+  .inventory-slots,
+  .power-slots {
+    gap: 5px;
+    min-height: 36px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .inventory-slots::-webkit-scrollbar,
+  .power-slots::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hud-slot {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border-width: 2.5px;
+    padding: 3px;
+    box-shadow: 0 2px 0 var(--ink);
+  }
+
+  .hud-slot.selected {
+    transform: translateY(-3px);
+  }
+
+  /* Dialogue & Choice Tray: cleanly above bottom HUD */
+  .dialogue-box {
+    bottom: 68px;
+    width: min(92%, 660px);
+    padding: 7px 11px;
+    gap: 9px;
+    border-width: 3px;
+    border-radius: 18px;
+    box-shadow: 0 4px 0 var(--ink), 0 10px 22px rgba(0, 0, 0, 0.5);
+  }
+
+  .dialogue-portrait-wrap {
+    width: 44px;
+    height: 44px;
+    border-width: 2.5px;
+  }
+
+  .dialogue-speaker {
+    font-size: 10px;
+    padding: 1px 8px;
+    margin-bottom: 2px;
+  }
+
+  .dialogue-text {
+    font-size: 12.5px;
+    line-height: 1.24;
+  }
+
+  .dialogue-next {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+    border-width: 2.5px;
+  }
+
+  .choice-tray {
+    bottom: 142px;
+    gap: 5px;
+    width: min(88%, 600px);
+    max-height: calc(100% - 186px);
+    overflow-y: auto;
+  }
+
+  .choice-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+    border-width: 2.5px;
+    border-radius: 13px;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  /* Floating pills & toasts */
+  .selected-pill {
+    top: 44px;
+    padding: 3px 8px 3px 10px;
+    font-size: 11px;
+    border-width: 2.5px;
+  }
+
+  .reward-toast {
+    top: 44px;
+    padding: 6px 12px;
+    gap: 8px;
+    border-width: 3px;
+    border-radius: 14px;
+  }
+
+  .reward-toast-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .reward-toast-kicker {
+    font-size: 9px;
+  }
+
+  .reward-toast-title {
+    font-size: 13px;
+  }
+
+  /* Title & Victory overlays */
+  .title-overlay,
+  .victory-overlay {
+    padding: 8px 16px 10px;
+    overflow-y: auto;
+  }
+
+  .title-kicker {
+    font-size: 10px;
+    padding: 2px 12px;
+    border-width: 2px;
+  }
+
+  .game-title {
+    font-size: clamp(24px, 8dvh, 36px);
+    -webkit-text-stroke: 2px var(--ink);
+    margin: 4px 0 2px;
+  }
+
+  .title-subtitle {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  .title-buttons,
+  .victory-actions {
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .comic-cta {
+    font-size: 14px;
+    padding: 7px 16px;
+    border-width: 3px;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+
+  .victory-banner {
+    max-width: 88%;
+    padding: 10px 16px;
+    border-width: 3.5px;
+    border-radius: 20px;
+  }
+
+  .victory-crown {
+    font-size: 26px;
+  }
+
+  .victory-title {
+    font-size: 19px;
+  }
+
+  .victory-text {
+    font-size: 12px;
+    margin: 4px 0 8px;
+  }
+
+  /* Modals & Mini-Puzzles */
+  .modal-backdrop {
+    padding: 6px;
+  }
+
+  .modal-card {
+    max-height: 96%;
+    border-width: 3px;
+    border-radius: 18px;
+  }
+
+  .modal-header {
+    padding: 6px 12px;
+  }
+
+  .modal-title {
+    font-size: 15px;
+  }
+
+  .modal-close {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    border-width: 2.5px;
+  }
+
+  .modal-body {
+    padding: 6px 10px 8px;
+    overflow-y: auto;
+  }
+
+  .puzzle-instructions {
+    font-size: 12px;
+    margin: 0 0 6px;
+  }
+
+  /* Per-puzzle compact scaling */
+  .wire-board,
+  .wire-board.tall {
+    height: min(175px, 52dvh);
+  }
+
+  .wire-plug,
+  .wire-plug.compact {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .constellation-sky {
+    height: min(180px, 54dvh);
+  }
+
+  .star-node {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .laser-stage {
+    max-width: min(250px, 72dvh);
+  }
+
+  .target-arena {
+    height: min(168px, 50dvh);
+  }
+
+  .starmap-rings {
+    transform: scale(0.72);
+    margin: -26px 0;
+  }
+
+  .music-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .music-pad {
+    height: 68px;
+    font-size: 12px;
+  }
+
+  .rover-grid {
+    grid-template-columns: repeat(4, 52px);
+    grid-template-rows: repeat(2, 44px);
+    gap: 4px;
+  }
+
+  .rover-grid.rows-3 {
+    grid-template-rows: repeat(3, 38px);
+  }
+
+  .fp-emoji {
+    --fp-scale: 0.68;
+  }
+
+  .xylo-bar {
+    --xylo-scale: 0.58;
+  }
+
+  .xylo-controls {
+    margin-top: 6px;
+  }
+
+  .sticker-grid {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+
+  .map-planet-btn {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .map-planet-icon {
+    font-size: 18px;
+  }
+
+  .map-planet-name {
+    font-size: 11px;
+  }
+
+  .ios-fs-guide p,
+  .ios-fs-steps {
+    font-size: 12px;
+  }
+
+  /* Wardrobe Screen */
+  .wardrobe-screen {
+    padding: 6px 10px;
+    gap: 6px;
+    overflow-y: auto;
+  }
+
+  .wardrobe-title {
+    font-size: 15px;
+  }
+
+  .wardrobe-main {
+    grid-template-columns: 30% 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .wardrobe-panel {
+    padding: 7px 10px;
+    gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .outfit-card {
+    padding: 5px 8px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .outfit-thumb {
+    width: 30px;
+    height: 40px;
+  }
+
+  .outfit-name {
+    font-size: 12px;
+  }
+
+  .outfit-sub {
+    display: none;
+  }
+
+  .swatch-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .emblem-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
 }

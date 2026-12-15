@@ -318,8 +318,12 @@ class SpaceGameApp {
     document.addEventListener('webkitfullscreenchange', onFsChange);
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this._isFullscreen()) {
-        this._exitFullscreen();
+      if (e.key === 'Escape') {
+        if (this._isFullscreen()) {
+          this._exitFullscreen();
+        } else if (!this.el.modalBackdrop.classList.contains('hidden')) {
+          this.closeModal();
+        }
       }
     });
     this.el.btnRexy.addEventListener('click', () => {
@@ -340,6 +344,29 @@ class SpaceGameApp {
     this.el.modalClose.addEventListener('click', () => { sound.playTap(); this.closeModal(); });
   }
 
+  _supportsNativeFullscreen() {
+    return Boolean(
+      document.fullscreenEnabled ||
+      document.webkitFullscreenEnabled ||
+      document.documentElement.requestFullscreen ||
+      document.documentElement.webkitRequestFullscreen
+    );
+  }
+
+  _isIOS() {
+    return (
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+  }
+
+  _isStandalone() {
+    return Boolean(
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  }
+
   _isFullscreen() {
     return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
   }
@@ -352,36 +379,84 @@ class SpaceGameApp {
   }
 
   toggleFullscreen() {
-    if (this._isFullscreen()) {
-      this._exitFullscreen();
-    } else {
-      const el = document.documentElement;
-      const req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (req) {
-        Promise.resolve(req.call(el)).catch(() => {});
+    if (this._supportsNativeFullscreen()) {
+      if (this._isFullscreen()) {
+        this._exitFullscreen();
+      } else {
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(el)).catch(() => {
+            if (this._isIOS()) this.openIosFullscreenModal();
+          });
+        }
       }
+      return;
     }
+
+    // iPhone Safari / Chrome on iOS don't support Fullscreen API: open helpful guide + Compact HUD toggle
+    this.openIosFullscreenModal();
+  }
+
+  openIosFullscreenModal() {
+    this.closeDialogue();
+    this.closeModal();
+    const standalone = this._isStandalone();
+    const compact = Boolean(this.store.state.settings.compactHud);
+
+    this.el.modalTitle.textContent = '📱 Πλήρης Οθόνη στο iPhone';
+    this.el.modalBody.innerHTML = `
+      <div class="ios-fs-guide">
+        ${
+          standalone
+            ? `<p>Είσαι ήδη σε λειτουργία πλήρους οθόνης! 🎉</p>`
+            : `<p>Το iOS δεν επιτρέπει πλήρη οθόνη μέσα από τον browser, αλλά μπορείς να το ανοίξεις <strong>100% πλήρη οθόνη</strong> χωρίς μπάρες:</p>
+               <div class="ios-fs-steps">
+                 <div>1️⃣ Πάτα το κουμπί <strong>Κοινοποίηση (⬆️)</strong> στη μπάρα του browser.</div>
+                 <div>2️⃣ Επίλεξε <strong>«Προσθήκη στην Οθόνη Αφετηρίας»</strong> (Add to Home Screen).</div>
+                 <div>3️⃣ Άνοιξε το εικονίδιο <strong>Κάπταιν Νίκος</strong> από την αρχική σου οθόνη!</div>
+               </div>`
+        }
+        <div class="ios-fs-actions">
+          <button id="btn-toggle-compact-hud" class="comic-cta ${compact ? 'primary' : 'secondary'}">
+            ${compact ? '✅ Μικρό HUD: Ενεργό' : '🔍 Ενεργοποίηση Μικρού HUD'}
+          </button>
+        </div>
+      </div>
+    `;
+
+    const compactBtn = this.el.modalBody.querySelector('#btn-toggle-compact-hud');
+    compactBtn?.addEventListener('click', () => {
+      sound.playTap();
+      this.store.toggleSetting('compactHud');
+      this._syncFullscreenButtons();
+      this.openIosFullscreenModal();
+    });
+
+    this.el.modalBackdrop.classList.remove('hidden');
   }
 
   _syncFullscreenButtons() {
-    const supported = Boolean(
-      document.fullscreenEnabled ||
-      document.webkitFullscreenEnabled ||
-      document.documentElement.requestFullscreen ||
-      document.documentElement.webkitRequestFullscreen
-    );
-    const active = this._isFullscreen();
+    const compact = Boolean(this.store.state.settings.compactHud);
+    document.body.classList.toggle('compact-hud', compact);
+
+    const nativeSupported = this._supportsNativeFullscreen();
+    const showButton = nativeSupported || this._isIOS();
+    const active = nativeSupported ? this._isFullscreen() : compact;
+
     const enterIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
     const exitIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg>`;
 
     for (const btn of [this.el.btnFullscreen, this.el.btnTitleFullscreen]) {
       if (!btn) continue;
-      btn.classList.toggle('hidden', !supported);
+      btn.classList.toggle('hidden', !showButton);
       btn.classList.toggle('active', active);
       btn.style.color = active ? 'var(--ink)' : '#ffffff';
-      btn.title = active ? 'Έξοδος από Πλήρη Οθόνη (Esc)' : 'Πλήρης Οθόνη';
-      btn.setAttribute('aria-label', active ? 'Έξοδος από Πλήρη Οθόνη' : 'Πλήρης Οθόνη');
-      btn.innerHTML = active ? exitIcon : enterIcon;
+      btn.title = nativeSupported
+        ? (active ? 'Έξοδος από Πλήρη Οθόνη (Esc)' : 'Πλήρης Οθόνη')
+        : 'Πλήρης Οθόνη / Μικρό HUD (iPhone)';
+      btn.setAttribute('aria-label', btn.title);
+      btn.innerHTML = (nativeSupported && active) ? exitIcon : enterIcon;
     }
   }
 
